@@ -1,6 +1,7 @@
 require('./src/telemetry'); // must be required before anything else, per OTel convention
 
 const express = require('express');
+const path = require('path');
 const cors = require('cors');
 const helmet = require('helmet');
 const dotenv = require('dotenv');
@@ -17,7 +18,23 @@ const { initDB } = require('./src/config/db');
 const app = express();
 const PORT = process.env.PORT || 8005;
 
-app.use(helmet());
+// helmet's default CSP blocks inline <script>/<style> tags, which our
+// single-file frontend pages rely on (same approach as user-service's
+// frontend) — relaxed deliberately here, not left on defaults by accident.
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'"],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+        connectSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:'],
+      },
+    },
+  })
+);
 app.use(cors());
 app.use(express.json());
 
@@ -32,6 +49,16 @@ app.get('/metrics', async (req, res) => {
 app.get('/health', (req, res) => res.json({ status: 'ok', service: 'delivery-service' }));
 
 app.use('/api/delivery', deliveryRoutes);
+
+// Frontend — served after API routes so /api/* always wins. Same pattern
+// as user-service: a self-contained frontend/ folder, no build step.
+app.use(express.static(path.join(__dirname, 'frontend')));
+app.get('*', (req, res) => {
+  if (req.path.startsWith('/api/') || req.path === '/metrics' || req.path === '/health') {
+    return res.status(404).json({ success: false, message: 'Not found' });
+  }
+  res.sendFile(path.join(__dirname, 'frontend', 'index.html'));
+});
 
 app.use(errorHandler);
 

@@ -26,6 +26,18 @@ For Kafka, either run the `zookeeper`+`kafka` services from the main repo's comp
 
 The database schema (3 tables: `delivery_agents`, `deliveries`, `agent_ratings`) is created automatically on first boot — no manual migration step.
 
+## Frontend
+
+A self-contained rider panel lives in `frontend/` and is served directly by this service — no build step, no separate app, same pattern as `user-service` and `restaurant-service` in the main repo.
+
+- `landing.html` — sign in
+- `dashboard.html` — going online, available orders, accept, pickup verification (OTP), delivery confirmation (OTP)
+- `earnings.html` — earnings breakdown, rating submission, platform analytics
+
+Visit `http://localhost:8005/` once the server is running (it redirects to `landing.html`).
+
+**Important:** `POST /api/delivery/dev-login` exists only so this frontend is clickable standalone, before this service is merged into QuickBowl. It mints a JWT directly using this service's own `JWT_SECRET`, bypassing `user-service` entirely. It auto-disables when `NODE_ENV=production`. **Remove this route once `user-service` issues real `delivery_agent` tokens** — it should never coexist with a real login flow.
+
 ## API surface
 
 All routes are mounted under `/api/delivery` and expect a `Bearer` JWT issued by `user-service` (`Authorization: Bearer <token>`).
@@ -38,6 +50,7 @@ All routes are mounted under `/api/delivery` and expect a `Bearer` JWT issued by
 | Going Online | `PATCH /status` | `{ isOnline: true/false }` — requires `is_verified` |
 | | `PATCH /location` | `{ lat, lng }` — also pushes a live position event if the agent is on an active delivery |
 | Order Assignment | `GET /orders/available` | Pending deliveries ranked by distance from the agent |
+| | `GET /active` | The agent's current in-progress delivery, if any — used by the dashboard on page load |
 | Rider Accepts Order | `POST /:id/accept` | Assigns the agent, generates pickup OTP, marks agent busy |
 | Pickup Verification | `POST /:id/verify-pickup` | `{ otp }` — must match what was generated on accept |
 | Delivery Confirmation | `POST /:id/confirm-delivery` | `{ otp, tip }` — frees up the agent, increments delivery count |
@@ -70,6 +83,7 @@ All routes are mounted under `/api/delivery` and expect a `Bearer` JWT issued by
 4. `order-service` needs to publish `order.placed` with `restaurantId`, `deliveryLat`, and `deliveryLng` fields — confirm the existing producer payload includes these, and double-check field names match exactly what `src/kafka/consumer.js` here expects.
 5. Optionally, extend `notification-service`'s consumer to also subscribe to `delivery.assigned` / `delivery.completed` so customers get a "your rider is on the way" notification — same template-lookup pattern it already uses for order/payment events, but **double-check the type-string casing matches exactly between producer and consumer**.
 6. Add a Postgres database for this service (`deliverydb`) alongside the existing `userdb`/`orderdb`/`paymentdb` containers.
+7. **Delete `POST /api/delivery/dev-login`** (in both the controller and routes file) once riders can sign in through `user-service` for real, and update `frontend/landing.html` to redirect to `user-service`'s login page instead.
 
 ## Tests
 

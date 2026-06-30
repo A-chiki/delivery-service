@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>QuickBowl Rider — Sign in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --red: #dc2626; --red-dark: #991b1b;
+    --gold: #FFD700; --gold-dark: #FFA500;
+    --bg: #0f0505; --bg-card: #1a0808;
+    --border: #2a0a0a; --border-mid: #2a1010;
+    --white: #ffffff; --text-muted: #aaaaaa; --text-dim: #666666;
+    --font-display: 'Sora', sans-serif; --font-body: 'DM Sans', sans-serif;
+    --radius-sm: 8px; --radius-md: 10px; --radius-lg: 16px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-body); background: var(--bg); color: var(--white);
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 24px; position: relative; overflow-x: hidden;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 800px 600px at 20% 10%, rgba(220,38,38,0.06) 0%, transparent 70%),
+      radial-gradient(ellipse 600px 500px at 80% 80%, rgba(255,215,0,0.04) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+  .card {
+    width: 100%; max-width: 400px; background: var(--bg-card);
+    border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 36px 32px; position: relative; z-index: 1;
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 14px; border-radius: 20px;
+    background: rgba(255,215,0,0.08); border: 1px solid rgba(255,215,0,0.2);
+    font-size: 11px; font-weight: 700; color: var(--gold);
+    letter-spacing: 0.5px; margin-bottom: 20px;
+  }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  h1 {
+    font-family: var(--font-display); font-weight: 800; font-size: 26px;
+    margin-bottom: 6px;
+  }
+  h1 .q { color: var(--gold); }
+  .sub { color: var(--text-muted); font-size: 14px; margin-bottom: 28px; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+  input {
+    width: 100%; padding: 12px 14px; margin-bottom: 16px;
+    background: rgba(255,255,255,0.03); border: 1px solid var(--border-mid);
+    border-radius: var(--radius-sm); color: var(--white); font-family: var(--font-body); font-size: 14px;
+    transition: border-color 0.2s;
+  }
+  input:focus { outline: none; border-color: var(--gold); }
+  input::placeholder { color: var(--text-dim); }
+  button {
+    width: 100%; padding: 13px; border: none; border-radius: var(--radius-sm);
+    background: linear-gradient(135deg, var(--red), var(--red-dark));
+    color: var(--white); font-family: var(--font-body); font-weight: 700; font-size: 14px;
+    cursor: pointer; box-shadow: 0 4px 14px rgba(220,38,38,0.3); transition: box-shadow 0.2s;
+    margin-top: 4px;
+  }
+  button:hover { box-shadow: 0 4px 20px rgba(220,38,38,0.5); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .note {
+    margin-top: 20px; padding: 12px 14px; border-radius: var(--radius-sm);
+    background: rgba(255,215,0,0.05); border: 1px solid rgba(255,215,0,0.15);
+    font-size: 12px; color: var(--text-muted); line-height: 1.5;
+  }
+  .note strong { color: var(--gold); }
+  #errorMsg {
+    color: #ff6b6b; font-size: 13px; margin-top: -6px; margin-bottom: 12px; display: none;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge"><span class="badge-dot"></span>RIDER PANEL</div>
+    <h1>Quick<span class="q">Bowl</span> Rider</h1>
+    <p class="sub">Sign in to start delivering</p>
+
+    <label for="userId">Rider ID</label>
+    <input id="userId" type="number" placeholder="e.g. 1" />
+
+    <label for="email">Email</label>
+    <input id="email" type="email" placeholder="rider@example.com" />
+
+    <div id="errorMsg"></div>
+
+    <button id="loginBtn" onclick="handleLogin()">Sign in</button>
+
+    <div class="note">
+      <strong>Standalone demo mode.</strong> This issues a temporary token directly from delivery-service.
+      Once merged into QuickBowl, sign-in will go through user-service like every other role.
+    </div>
+  </div>
+
+  <script>
+    async function handleLogin() {
+      const userId = document.getElementById('userId').value;
+      const email = document.getElementById('email').value;
+      const errorEl = document.getElementById('errorMsg');
+      const btn = document.getElementById('loginBtn');
+      errorEl.style.display = 'none';
+
+      if (!userId || !email) {
+        errorEl.textContent = 'Please enter both a rider ID and email.';
+        errorEl.style.display = 'block';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+
+      try {
+        const res = await fetch('/api/delivery/dev-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: Number(userId), email }),
+        });
+        const data = await res.json();
+
+        if (!data.success) {
+          errorEl.textContent = data.message || 'Sign in failed.';
+          errorEl.style.display = 'block';
+          btn.disabled = false;
+          btn.textContent = 'Sign in';
+          return;
+        }
+
+        localStorage.setItem('delivery_token', data.data.token);
+        localStorage.setItem('delivery_user', JSON.stringify({ id: Number(userId), email }));
+        window.location.href = '/dashboard.html';
+      } catch (err) {
+        errorEl.textContent = 'Could not reach the server. Is delivery-service running?';
+        errorEl.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = 'Sign in';
+      }
+    }
+
+    // Already signed in? Skip straight to the dashboard.
+    if (localStorage.getItem('delivery_token')) {
+      window.location.href = '/dashboard.html';
+    }
+  </script>
+</body>
+</html>

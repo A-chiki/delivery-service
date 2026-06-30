@@ -3,6 +3,9 @@ const router = express.Router();
 const { protect, requireDeliveryAgent } = require('../middleware/authMiddleware');
 const ctrl = require('../controllers/deliveryController');
 
+// ---- DEV ONLY: standalone frontend demo login (see controller comment) ----
+router.post('/dev-login', ctrl.devLogin);
+
 // ---- 1. Registration & Verification ----
 router.post('/register', protect, ctrl.register);
 router.get('/me', protect, requireDeliveryAgent, ctrl.getMyProfile);
@@ -14,6 +17,7 @@ router.patch('/location', protect, requireDeliveryAgent, ctrl.updateLocation);
 
 // ---- 3. Order Assignment ----
 router.get('/orders/available', protect, requireDeliveryAgent, ctrl.getAvailableOrders);
+router.get('/active', protect, requireDeliveryAgent, ctrl.getMyActiveDelivery);
 
 // ---- 4. Rider Accepts Order ----
 router.post('/:id/accept', protect, requireDeliveryAgent, ctrl.acceptDelivery);

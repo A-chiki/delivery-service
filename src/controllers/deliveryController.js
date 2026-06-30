@@ -4,6 +4,30 @@ const ratingModel = require('../models/ratingModel');
 const { publishEvent } = require('../kafka/producer');
 const orderClient = require('../services/orderClient');
 const { distanceKm } = require('../services/payCalculator');
+const jwt = require('jsonwebtoken');
+
+// ---------- DEV-ONLY: standalone login for demoing the frontend ----------
+// In the real merged system, tokens come from user-service's /api/auth/login.
+// This exists ONLY so this repo's frontend is clickable on its own, before
+// it's wired into the rest of QuickBowl. Never expose this in production —
+// it lets anyone mint a valid delivery_agent token for any user id.
+async function devLogin(req, res, next) {
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(404).json({ success: false, message: 'Not found' });
+  }
+  try {
+    const { userId, email } = req.body;
+    if (!userId || !email) {
+      return res.status(400).json({ success: false, message: 'userId and email are required' });
+    }
+    const token = jwt.sign({ id: userId, email, role: 'delivery_agent' }, process.env.JWT_SECRET, {
+      expiresIn: '7d',
+    });
+    res.json({ success: true, message: 'Dev token issued — not for production use', data: { token } });
+  } catch (err) {
+    next(err);
+  }
+}
 
 // ---------- 1. Registration & Verification ----------
 
@@ -155,6 +179,20 @@ async function getAvailableOrders(req, res, next) {
     ranked.sort((a, b) => (a.distance_to_restaurant ?? 999) - (b.distance_to_restaurant ?? 999));
 
     res.json({ success: true, data: ranked });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Used by the dashboard frontend on load, so an in-progress delivery
+// survives a page refresh rather than being lost from browser state.
+async function getMyActiveDelivery(req, res, next) {
+  try {
+    const agent = await agentModel.findByUserId(req.user.id);
+    if (!agent) return res.status(404).json({ success: false, message: 'Not registered as a delivery agent' });
+
+    const active = await deliveryModel.findActiveForAgent(agent.id);
+    res.json({ success: true, data: active || null });
   } catch (err) {
     next(err);
   }
@@ -361,12 +399,14 @@ async function getAnalytics(req, res, next) {
 }
 
 module.exports = {
+  devLogin,
   register,
   getMyProfile,
   verifyAgent,
   setOnlineStatus,
   updateLocation,
   getAvailableOrders,
+  getMyActiveDelivery,
   acceptDelivery,
   verifyPickup,
   confirmDelivery,
